@@ -1,0 +1,25 @@
+name: corp_default
+nat_public_ip: 198.51.100.10
+nat_enabled: true
+zones:
+  - name: corp_lan
+    cidrs:
+      - 192.168.0.0/16
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+    gateway_mac: "02:00:00:fe:00:01"
+    base_ttl: 64
+    hops_to_core: 1
+  - name: dmz
+    cidrs:
+      - 198.18.0.0/15
+    gateway_mac: "02:00:00:fe:00:02"
+    base_ttl: 64
+    hops_to_core: 1
+  - name: external
+    cidrs:
+      - 0.0.0.0/0
+      - "::/0"
+    gateway_mac: "02:00:00:fe:ff:ff"
+    base_ttl: 58
+    hops_to_core: 4

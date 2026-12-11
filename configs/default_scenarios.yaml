@@ -1,0 +1,34 @@
+output_path: test_traffic.pcap
+seed: 42
+base_time: 1700000000.0
+scenarios:
+  - name: ddos_volume
+    count: 120
+  - name: port_scan
+    count: 25
+  - name: syn_flood
+    count: 80
+  - name: ssh_bruteforce
+    count: 25
+  - name: icmp_flood
+    count: 40
+  - name: dns_tunnel
+    count: 50
+  - name: risky_ports
+    count: 20
+  - name: large_packets
+    count: 8
+  - name: udp_spike
+    count: 120
+  - name: botnet_distributed
+    count: 65
+  - name: baseline_normal
+    count: 40
+  - name: arp_spoof
+    count: 12
+  - name: c2_beacon
+    count: 10
+  - name: dns_dga
+    count: 25
+  - name: ipv6_icmp
+    count: 35

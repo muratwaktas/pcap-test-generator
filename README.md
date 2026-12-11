@@ -1,192 +1,166 @@
-# PCAP Test Traffic Generator 🧪📡
+# PCAP Test Traffic Generator, Evasion Lab & Detection Benchmark Studio 🧪📡
 
-[🇺🇦 Українська](#україна) | [🇬🇧 English](#english)
+A **Python + Scapy** detection engineering toolkit for generating realistic synthetic and hybrid `.pcap` captures, simulating network topologies and adversarial IDS evasions, benchmarking detectors against ground-truth labels, exporting Suricata/Sigma/Wireshark rules, and creating Blue Team SOC CTF labs.
+
+> ⚠️ All synthetic IP addresses use private RFC 1918 ranges or documentation blocks (RFC 5737 `203.0.113.0/24`, `198.51.100.0/24`, RFC 3849 `2001:db8::/32`). **No real traffic is sent over the network**; packets are only written to `.pcap` files on disk.
 
 ---
 
-<a name="україна"></a>
-## 🇺🇦 Опис проєкту
+## 🚀 Capabilities
 
-**PCAP Test Traffic Generator** — це невеликий скрипт на базі **Scapy** та **Python**, який створює синтетичний `.pcap` файл із трафіком, що імітує типові мережеві аномалії.
+- **15 Traffic Scenarios + MITRE ATT&CK Mapping:**
+  - *Default 10:* `ddos_volume` (`T1498`), `port_scan` (`T1046`), `syn_flood` (`T1499.001`), `ssh_bruteforce` (`T1110.001`), `icmp_flood` (`T1498.001`), `dns_tunnel` (`T1071.004`), `risky_ports` (`T1021.002`), `large_packets` (`T1048`), `udp_spike` (`T1498.001`), `botnet_distributed` (`T1498.002`)
+  - *Optional 5:* `baseline_normal` (TCP 3-way handshakes, HTTP, normal DNS), `arp_spoof` (`T1557.002`), `c2_beacon` (`T1071.001`), `dns_dga` (`T1568.002`), `ipv6_icmp` (`T1498.001`)
+- **Multi-Stage Kill-Chain Storylines & Timeline Interleaving:** Built-in `apt_intrusion`, `ransomware_prep`, and `ddos_campaign` storylines (plus custom YAML/JSON) chronologically interleaved (`heapq.merge`) with background normal traffic.
+- **Digital Twin Network Topology Simulator:** Models network zones (`corp_lan`, `dmz`, `external`), realistic router hop TTL decay, gateway MAC rewriting, and stateful NAT translation (`--topology corp_default` or [configs/corp_topology.yaml](configs/corp_topology.yaml)).
+- **Adversarial Evasion & Mutation Engine:** Stress-test IDS/analyzers with `low_and_slow`, `decoy_storm`, `jitter_c2`, `fragmentation`, and `ttl_manipulation` profiles.
+- **Ground-Truth & Benchmark Engine (`benchmark`):** Outputs `ground_truth.json` alongside captures and evaluates either the built-in analyzer or Suricata `eve.json` with Precision, Recall, F1-Score, detection latency, and Evasion Resilience Score.
+- **Real PCAP Sanitizer & Surgical Injector (`sanitize`, `inject`):** Anonymizes IPv4/IPv6/MACs (and optional L7 payloads) in real captures, or injects time-aligned attack scenarios/storylines into existing background PCAPs.
+- **Detection Rule Exporter (`export-rules`):** Generates Suricata `.rules`, Sigma YAML rules, and Wireshark display filters directly from analysis findings.
+- **SOC / Blue Team CTF Studio (`ctf`, `verify-ctf`):** Builds complete investigation labs (`challenge.pcap`, `challenge.md`, `ground_truth.json`, `answer_key.json`) and automatically grades analyst answers.
 
-Це **демонстраційний приклад**: він показує, як програмно сформувати тестовий дамп для перевірки інструментів аналізу трафіку, IDS-правил та навчальних проєктів у сфері Network Forensics / SOC. Набір сценаріїв не фіксований: ви можете вільно додавати, видаляти або змінювати їх під свої задачі. Генератор добре працює в парі з [PCAP Statistics Extractor & Anomaly Detector](https://github.com/your-username/pcap-statistics-extractor).
+---
 
-> ⚠️ Усі IP-адреси вигадані (приватні діапазони та `203.0.113.0/24` з документаційного блоку RFC 5737). Реальний трафік у мережу **не відправляється**, пакети лише записуються у файл.
-
-### 🚀 Основні можливості
-
-* **Приклади сценаріїв аномалій:**
-  1. Високий обсяг трафіку з однієї IP (потенційний DDoS).
-  2. Сканування портів (одна IP → багато унікальних портів).
-  3. SYN-флуд (багато пакетів із прапором `SYN`).
-  4. Брутфорс SSH (багато спроб на порт 22).
-  5. ICMP-флуд / Ping Sweep.
-  6. Високий обсяг DNS-запитів (імітація тунелювання).
-  7. Активність на небезпечному порту (Telnet, порт 23).
-  8. Великі пакети (> 1500 байт, ознака ексфільтрації).
-  9. Сплеск UDP-трафіку.
-  10. Розподілена активність (багато унікальних джерел, ознака ботнету).
-* **Безпечна генерація:** пакети створюються та записуються у файл, без відправлення в мережу.
-* **Нуль налаштувань:** один запуск, і готовий `test_traffic.pcap`.
-* **Легко розширювати:** кожен сценарій це окремий блок коду з коментарем.
-
-> ℹ️ Не обов'язково, що аналізатор виявить усі сценарії одночасно: це залежить від його порогів та загального обсягу трафіку. Підлаштовуйте кількість пакетів під свої цілі.
-
-### 📁 Структура проєкту
+## 📁 Project Structure
 
 ```text
 pcap-test-generator/
-├── generate_pcap.py   # Генератор тестового трафіку
-├── test_traffic.pcap  # Створюється після запуску
+├── .github/workflows/ci.yml              # GitHub Actions (ruff + pytest)
+├── configs/
+│   ├── corp_topology.yaml                # Example Digital Twin network topology
+│   └── default_scenarios.yaml            # Example scenario YAML configuration
+├── src/pcap_test_generator/
+│   ├── __init__.py
+│   ├── models.py                         # Dataclasses for configs, flows, ground truth, benchmarks
+│   ├── scenarios.py                      # 15 registered L2-L4/L7 packet scenario builders
+│   ├── evasion.py                        # 5 adversarial evasion/mutation profiles
+│   ├── topology.py                       # Digital Twin zone/TTL/MAC/NAT simulator
+│   ├── storylines.py                     # Multi-stage kill-chain storylines
+│   ├── generator.py                      # Streaming PcapWriter + K-way timeline interleaver
+│   ├── analyzer.py                       # Streaming PcapReader stats & anomaly detector
+│   ├── benchmark.py                      # Precision/Recall/F1 & Suricata eve.json evaluator
+│   ├── pcap_ops.py                       # PCAP anonymizer (sanitize) & surgical injector (inject)
+│   ├── rules_exporter.py                 # Suricata / Sigma / Wireshark filter exporter
+│   ├── ctf.py                            # SOC CTF challenge generator & verifier
+│   ├── reporters.py                      # Text (Rich), JSON, CSV, and Markdown formatters
+│   └── cli.py                            # Unified CLI (`pcap-gen`)
+├── tests/                                # Pytest unit & integration suite
+├── generate_pcap.py                      # Backward-compatible generator entrypoint
+├── script.py                             # Backward-compatible analyzer entrypoint
+├── pyproject.toml                        # Package metadata, CLI script, ruff & pytest config
+├── requirements.txt                      # Runtime dependencies
+├── LICENSE                               # MIT License
 └── README.md
 ```
 
-### 📦 Встановлення
+---
 
-1. Клонуйте репозиторій:
-```bash
-   git clone https://github.com/your-username/pcap-test-generator.git
-   cd pcap-test-generator
-```
+## 📦 Installation
 
-2. Встановіть залежність:
-```bash
-   pip install scapy
-```
-
-> **Вимоги:** Python 3.7+ та бібліотека `scapy`.
-
-### ⚙️ Використання
-
-Запустіть генератор:
+> **Requirements:** Python 3.10+
 
 ```bash
-python generate_pcap.py
+git clone https://github.com/muratwaktas/pcap-test-generator.git
+cd pcap-test-generator
+
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows:     .venv\Scripts\activate
+
+pip install -e ".[dev]"
 ```
-
-Буде створено файл `test_traffic.pcap` у поточній директорії. Після цього його можна передати аналізатору:
-
-```bash
-python script.py -f test_traffic.pcap
-```
-
-### 🖥️ Приклад виводу
-
-```text
-[*] Generating test PCAP file: test_traffic.pcap...
-[+] Successfully generated test_traffic.pcap with 335 test packets!
-[+] You can now run your analyzer: python script.py -f test_traffic.pcap
-```
-
-### 🧩 Налаштування сценаріїв
-
-Щоб змінити інтенсивність сценарію, змініть кількість пакетів у відповідному циклі `for`. Наприклад, для сильнішого SYN-флуду:
-
-```python
-for _ in range(200):
-    packets.append(
-        IP(src="192.168.1.50", dst="192.168.1.1") / TCP(dport=80, flags="S")
-    )
-```
-
-### ⚠️ Застереження
-
-Інструмент призначений лише для навчання та тестування. Згенерований файл не містить шкідливого коду, проте імітує патерни атак, тому не завантажуйте його в продуктивні системи моніторингу без попередження команди.
 
 ---
 
-<a name="english"></a>
-## 🇬🇧 Project Description
+## ⚙️ Usage Examples
 
-**PCAP Test Traffic Generator** is a small script built with **Scapy** and **Python** that creates a synthetic `.pcap` file simulating common network anomalies.
-
-It is a **demonstration example**: it shows how to programmatically craft a test capture for traffic analysis tools, IDS rules, and learning projects in Network Forensics / SOC. The set of scenarios is not fixed: feel free to add, remove, or modify them for your needs. It pairs well with [PCAP Statistics Extractor & Anomaly Detector](https://github.com/your-username/pcap-statistics-extractor).
-
-> ⚠️ All IP addresses are fictional (private ranges and the `203.0.113.0/24` documentation block from RFC 5737). **No real traffic is sent** to the network, packets are only written to a file.
-
-### 🚀 Key Features
-
-* **Example anomaly scenarios:**
-  1. High traffic volume from a single IP (potential DDoS).
-  2. Port scanning (one IP → many unique ports).
-  3. SYN flood (many packets with the `SYN` flag).
-  4. SSH brute force (many attempts on port 22).
-  5. ICMP flood / Ping sweep.
-  6. High DNS query volume (tunneling simulation).
-  7. Risky port activity (Telnet, port 23).
-  8. Large packets (> 1500 bytes, exfiltration indicator).
-  9. UDP traffic spike.
-  10. Distributed activity (many unique sources, botnet signal).
-* **Safe Generation:** packets are crafted and written to disk, never sent over the network.
-* **Zero Configuration:** one command and you get a ready `test_traffic.pcap`.
-* **Easily Extensible:** each scenario is a separate, commented code block.
-
-> ℹ️ Your analyzer will not necessarily detect every scenario at once: it depends on its thresholds and the overall traffic volume. Tune the packet counts to fit your goals.
-
-### 📁 Project Structure
-
-```text
-pcap-test-generator/
-├── generate_pcap.py   # Test traffic generator
-├── test_traffic.pcap  # Created after running
-└── README.md
-```
-
-### 📦 Installation
-
-1. Clone the repository:
-```bash
-   git clone https://github.com/your-username/pcap-test-generator.git
-   cd pcap-test-generator
-```
-
-2. Install the dependency:
-```bash
-   pip install scapy
-```
-
-> **Requirements:** Python 3.7+ and the `scapy` library.
-
-### ⚙️ Usage
-
-Run the generator:
+### 1. Backward-Compatible Quick Start
 
 ```bash
 python generate_pcap.py
-```
-
-This creates `test_traffic.pcap` in the current directory. You can then feed it to the analyzer:
-
-```bash
 python script.py -f test_traffic.pcap
 ```
 
-### 🖥️ Example Output
+### 2. Kill-Chain Storyline + Topology + Ground-Truth + Benchmark
 
-```text
-[*] Generating test PCAP file: test_traffic.pcap...
-[+] Successfully generated test_traffic.pcap with 335 test packets!
-[+] You can now run your analyzer: python script.py -f test_traffic.pcap
+```bash
+pcap-gen list-storylines
+pcap-gen list-evasions
+
+pcap-gen generate \
+  --storyline apt_intrusion \
+  --topology corp_default \
+  -o outputs/apt.pcap \
+  --ground-truth outputs/apt_gt.json
+
+pcap-gen benchmark --ground-truth outputs/apt_gt.json -f outputs/apt.pcap
+pcap-gen benchmark --ground-truth outputs/apt_gt.json --eve-json /path/to/eve.json
 ```
 
-### 🧩 Customizing Scenarios
+### 3. Adversarial Evasion Testing
 
-To change the intensity of a scenario, adjust the packet count in the corresponding `for` loop. For example, for a stronger SYN flood:
+```bash
+pcap-gen generate \
+  -s large_packets \
+  --evasion fragmentation \
+  --count 10 \
+  -o outputs/evasion_frag.pcap
 
-```python
-for _ in range(200):
-    packets.append(
-        IP(src="192.168.1.50", dst="192.168.1.1") / TCP(dport=80, flags="S")
-    )
+pcap-gen analyze -f outputs/evasion_frag.pcap --format markdown
 ```
 
-### ⚠️ Disclaimer
+### 4. Real PCAP Anonymization & Surgical Injection
 
-This tool is intended for educational and testing purposes only. The generated file contains no malicious code but mimics attack patterns, so do not load it into production monitoring systems without notifying your team.
+```bash
+# Anonymize a real PCAP (and mask L7 payloads)
+pcap-gen sanitize -i real_capture.pcap -o outputs/clean.pcap --scrub-payload
+
+# Inject an attack storyline into clean background traffic
+pcap-gen inject \
+  -b outputs/clean.pcap \
+  --storyline ransomware_prep \
+  -o outputs/hybrid.pcap \
+  --ground-truth outputs/hybrid_gt.json
+```
+
+### 5. Export Suricata / Sigma / Wireshark Rules
+
+```bash
+pcap-gen export-rules -f outputs/apt.pcap --format suricata -o outputs/local.rules
+pcap-gen export-rules -f outputs/apt.pcap --format sigma -o outputs/sigma_rules.yml
+pcap-gen export-rules -f outputs/apt.pcap --format wireshark
+```
+
+### 6. SOC / Blue Team CTF Challenge Kit
+
+```bash
+pcap-gen ctf -o outputs/soc_lab --storyline apt_intrusion --topology corp_default
+pcap-gen verify-ctf --answer-key outputs/soc_lab/answer_key.json --answers my_answers.json
+```
 
 ---
 
-## 🛡️ License / Ліцензія
+## 🧪 Development & Testing
 
-This project is open-source and available under the [MIT License](LICENSE).
-Проєкт має відкритий вихідний код і поширюється за ліцензією [MIT](LICENSE).
+```bash
+ruff check src tests generate_pcap.py script.py
+pytest -v
+```
+
+---
+
+## ⚠️ Disclaimer
+
+This tool is intended for educational, IDS testing, and SOC training purposes only. The generated files contain no exploit payloads, but mimic attack patterns—do not feed them into production monitoring systems without coordinating with your team.
+
+---
+
+## 🙏 Attribution
+
+Originally forked from [VasylPopyk/pcap-test-generator](https://github.com/VasylPopyk/pcap-test-generator) and expanded with multi-stage kill-chain storylines, digital twin topology simulation, adversarial evasion testing, ground-truth benchmarking, PCAP sanitization/injection, rule exporting, and SOC CTF tooling.
+
+---
+
+## 🛡️ License
+
+Open-source under the [MIT License](LICENSE).
